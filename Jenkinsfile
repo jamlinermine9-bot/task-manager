@@ -27,7 +27,7 @@ pipeline {
 
         stage('Docker Build') {
             steps {
-                sh 'docker build -t $IMAGE_NAME:$IMAGE_TAG -t $IMAGE_NAME:latest .'
+                sh 'docker build --provenance=false -t $IMAGE_NAME:$IMAGE_TAG -t $IMAGE_NAME:latest .'
             }
         }
 
@@ -37,8 +37,12 @@ pipeline {
                                                   usernameVariable: 'DH_USER',
                                                   passwordVariable: 'DH_PASS')]) {
                     sh 'echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin'
-                    sh 'docker push $IMAGE_NAME:$IMAGE_TAG'
-                    sh 'docker push $IMAGE_NAME:latest'
+                    retry(5) {
+                        sh 'docker push $IMAGE_NAME:$IMAGE_TAG'
+                    }
+                    retry(5) {
+                        sh 'docker push $IMAGE_NAME:latest'
+                    }
                 }
             }
         }
