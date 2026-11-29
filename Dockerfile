@@ -1,23 +1,11 @@
-# Build stage
-FROM maven:3.9.9-eclipse-temurin-17 AS build
-
+FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 
-COPY pom.xml .
-COPY src ./src
+RUN addgroup -S -g 1001 spring && adduser -S -u 1001 -G spring spring
 
-RUN mvn clean package -DskipTests
+COPY target/*.jar app.jar
 
-# Runtime stage
-FROM eclipse-temurin:17-jre
-
-WORKDIR /app
-
-RUN groupadd -r spring && useradd -r -g spring spring
-
-COPY --from=build /app/target/*.jar app.jar
-
-USER spring
+USER 1001
 
 EXPOSE 8080
 
