@@ -25,6 +25,21 @@ pipeline {
             }
         }
 
+        stage('SonarQube Analysis') {
+            steps {
+                withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+                    sh '''
+                      mvn -B sonar:sonar \
+                        -Dsonar.projectKey=task-manager \
+                        -Dsonar.projectName=task-manager \
+                        -Dsonar.host.url=http://sonarqube:9000 \
+                        -Dsonar.token=$SONAR_TOKEN \
+                        -Dsonar.qualitygate.wait=true
+                    '''
+                }
+            }
+        }
+
         stage('Docker Build') {
             steps {
                 sh 'docker build --provenance=false -t $IMAGE_NAME:$IMAGE_TAG -t $IMAGE_NAME:latest .'
@@ -32,13 +47,16 @@ pipeline {
         }
 
         stage('Trivy Scan') {
+            options {
+                timeout(time: 15, unit: 'MINUTES')
+            }
             steps {
                 sh '''
                   docker run --rm \
                     -v /var/run/docker.sock:/var/run/docker.sock \
                     -v trivy-cache:/root/.cache/ \
                     aquasec/trivy:latest image \
-                    --skip-db-update --timeout 30m \
+                    --skip-db-update --skip-java-db-update --timeout 10m \
                     --scanners vuln --severity HIGH,CRITICAL \
                     --exit-code 0 $IMAGE_NAME:$IMAGE_TAG > trivy-report.txt
                 '''
@@ -47,7 +65,7 @@ pipeline {
                     -v /var/run/docker.sock:/var/run/docker.sock \
                     -v trivy-cache:/root/.cache/ \
                     aquasec/trivy:latest image \
-                    --skip-db-update --timeout 30m \
+                    --skip-db-update --skip-java-db-update --timeout 10m \
                     --scanners vuln --severity CRITICAL \
                     --exit-code 1 --quiet $IMAGE_NAME:$IMAGE_TAG
                 '''
