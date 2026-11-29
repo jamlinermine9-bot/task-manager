@@ -31,9 +31,8 @@ pipeline {
             }
         }
 
-                stage('Trivy Scan') {
+        stage('Trivy Scan') {
             steps {
-                // Rapport complet HIGH + CRITICAL (ne bloque pas)
                 sh '''
                   docker run --rm \
                     -v /var/run/docker.sock:/var/run/docker.sock \
@@ -43,7 +42,6 @@ pipeline {
                     --scanners vuln --severity HIGH,CRITICAL \
                     --exit-code 0 $IMAGE_NAME:$IMAGE_TAG > trivy-report.txt
                 '''
-                // Politique : echec du pipeline si une vulnerabilite CRITICAL est trouvee
                 sh '''
                   docker run --rm \
                     -v /var/run/docker.sock:/var/run/docker.sock \
@@ -60,3 +58,27 @@ pipeline {
                 }
             }
         }
+
+        stage('Docker Push') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub',
+                                                  usernameVariable: 'DH_USER',
+                                                  passwordVariable: 'DH_PASS')]) {
+                    sh 'echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin'
+                    retry(5) {
+                        sh 'docker push $IMAGE_NAME:$IMAGE_TAG'
+                    }
+                    retry(5) {
+                        sh 'docker push $IMAGE_NAME:latest'
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            sh 'docker logout || true'
+        }
+    }
+}
