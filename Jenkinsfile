@@ -54,3 +54,30 @@ pipeline {
         }
     }
 }
+        stage('Trivy Scan') {
+            steps {
+                // Rapport complet HIGH + CRITICAL (ne bloque pas)
+                sh '''
+                  docker run --rm \
+                    -v /var/run/docker.sock:/var/run/docker.sock \
+                    -v trivy-cache:/root/.cache/ \
+                    aquasec/trivy:latest image \
+                    --scanners vuln --severity HIGH,CRITICAL \
+                    --exit-code 0 $IMAGE_NAME:$IMAGE_TAG > trivy-report.txt
+                '''
+                // Politique : le pipeline echoue si une vulnerabilite CRITICAL est trouvee
+                sh '''
+                  docker run --rm \
+                    -v /var/run/docker.sock:/var/run/docker.sock \
+                    -v trivy-cache:/root/.cache/ \
+                    aquasec/trivy:latest image \
+                    --scanners vuln --severity CRITICAL \
+                    --exit-code 1 --quiet $IMAGE_NAME:$IMAGE_TAG
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'trivy-report.txt', allowEmptyArchive: true
+                }
+            }
+        }
