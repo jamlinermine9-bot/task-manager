@@ -24,12 +24,12 @@ pipeline {
                 }
             }
         }
-
+        
         stage('SonarQube Analysis') {
             steps {
                 withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
                     sh '''
-                      mvn -B sonar:sonar \
+                      mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.3.0.6276:sonar \
                         -Dsonar.projectKey=task-manager \
                         -Dsonar.projectName=task-manager \
                         -Dsonar.host.url=http://sonarqube:9000 \
