@@ -29,12 +29,12 @@ pipeline {
             steps {
                 withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
                     sh '''
-                      mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.3.0.6276:sonar \
-    -Dsonar.projectKey=task-manager \
-    -Dsonar.projectName=task-manager \
-    -Dsonar.host.url=http://sonarqube:9000 \
-    -Dsonar.token=$SONAR_TOKEN \
-    -Dsonar.qualitygate.wait=true
+                      mvn -B sonar:sonar \
+                        -Dsonar.projectKey=task-manager \
+                        -Dsonar.projectName=task-manager \
+                        -Dsonar.host.url=http://sonarqube:9000 \
+                        -Dsonar.token=$SONAR_TOKEN \
+                        -Dsonar.qualitygate.wait=true
                     '''
                 }
             }
@@ -51,26 +51,32 @@ pipeline {
                 timeout(time: 15, unit: 'MINUTES')
             }
             steps {
-          sh '''
-    docker run --rm \
-    -v /var/run/docker.sock:/var/run/docker.sock \
-    -v trivy-cache:/root/.cache/ \
-    aquasec/trivy:latest image \
-    --skip-db-update \
-    --timeout 10m \
-    --scanners vuln \
-    --severity HIGH,CRITICAL \
-    --exit-code 0 \
-    eyasaanouni/task-manager:17
-'''
+                // 1) Rapport complet HIGH + CRITICAL de l'image courante, sans exception (ne bloque pas)
                 sh '''
-                  docker run --rm \
+                  docker rm -f trivy-report trivy-gate 2>/dev/null || true
+                  docker create --name trivy-report \
+                    -v /var/run/docker.sock:/var/run/docker.sock \
+                    -v trivy-cache:/root/.cache/ \
+                    aquasec/trivy:latest image \
+                    --skip-db-update --skip-java-db-update --timeout 10m \
+                    --scanners vuln --severity HIGH,CRITICAL \
+                    --exit-code 0 $IMAGE_NAME:$IMAGE_TAG
+                  docker start -a trivy-report > trivy-report.txt
+                  docker rm trivy-report
+                '''
+                // 2) Politique : echec si CRITICAL hors exceptions documentees (.trivyignore)
+                sh '''
+                  docker create --name trivy-gate \
                     -v /var/run/docker.sock:/var/run/docker.sock \
                     -v trivy-cache:/root/.cache/ \
                     aquasec/trivy:latest image \
                     --skip-db-update --skip-java-db-update --timeout 10m \
                     --scanners vuln --severity CRITICAL \
+                    --ignorefile /tmp/.trivyignore \
                     --exit-code 1 --quiet $IMAGE_NAME:$IMAGE_TAG
+                  docker cp .trivyignore trivy-gate:/tmp/.trivyignore
+                  docker start -a trivy-gate
+                  docker rm trivy-gate
                 '''
             }
             post {
