@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        DOCKERHUB_USER = 'eya_saanouni'
+        DOCKERHUB_USER = 'eyasaanouni'
         IMAGE_NAME     = "${DOCKERHUB_USER}/task-manager"
         IMAGE_TAG      = "${BUILD_NUMBER}"
     }
