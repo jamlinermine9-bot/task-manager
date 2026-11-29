@@ -51,15 +51,18 @@ pipeline {
                 timeout(time: 15, unit: 'MINUTES')
             }
             steps {
-                sh '''
-                  docker run --rm \
-                    -v /var/run/docker.sock:/var/run/docker.sock \
-                    -v trivy-cache:/root/.cache/ \
-                    aquasec/trivy:latest image \
-                    --skip-db-update --skip-java-db-update --timeout 10m \
-                    --scanners vuln --severity HIGH,CRITICAL \
-                    --exit-code 0 $IMAGE_NAME:$IMAGE_TAG > trivy-report.txt
-                '''
+          sh '''
+    docker run --rm \
+    -v /var/run/docker.sock:/var/run/docker.sock \
+    -v trivy-cache:/root/.cache/ \
+    aquasec/trivy:latest image \
+    --skip-db-update \
+    --timeout 10m \
+    --scanners vuln \
+    --severity HIGH,CRITICAL \
+    --exit-code 0 \
+    eyasaanouni/task-manager:17
+'''
                 sh '''
                   docker run --rm \
                     -v /var/run/docker.sock:/var/run/docker.sock \

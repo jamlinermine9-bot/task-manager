@@ -1,0 +1,13 @@
+# Exceptions documentees (risk acceptance)
+# Branche Spring Boot 3.5 en fin de support OSS: pas de correctif gratuit.
+# L'application n'utilise ni authentification DIGEST/FORM, ni security constraints,
+# ni HTTP/2, ni XsltView, ni SSE.
+CVE-2026-41293
+CVE-2026-43512
+CVE-2026-43515
+CVE-2026-55276
+CVE-2026-65182
+CVE-2026-65905
+CVE-2026-68525
+CVE-2026-47884
+CVE-2026-47890
